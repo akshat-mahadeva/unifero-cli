@@ -203,6 +203,45 @@ def write_output(content: str, output_file: Optional[str]) -> None:
         print(content)
 
 
+def _display_search_feedback(result: Dict[str, Any], query: str) -> None:
+    """Display helpful feedback for search results.
+    
+    Args:
+        result: Search result dictionary
+        query: Original query string
+    """
+    # Check if result was from cache
+    if result.get('cached'):
+        print("ℹ️  Result served from cache", file=sys.stderr)
+    
+    # Check for empty results
+    results_list = result.get('results', [])
+    if not results_list:
+        print(f"\n⚠️  No results found for query: '{query}'", file=sys.stderr)
+        print("\nTroubleshooting suggestions:", file=sys.stderr)
+        print("  • Check your internet connection", file=sys.stderr)
+        print("  • Try a different or simpler search query", file=sys.stderr)
+        print("  • The search service might be temporarily unavailable", file=sys.stderr)
+        print("  • Try again in a few moments", file=sys.stderr)
+        return
+    
+    # Display statistics
+    total_found = result.get('total_found', len(results_list))
+    successful = result.get('successful_extractions', 0)
+    failed = result.get('failed_extractions', 0)
+    
+    if failed > 0:
+        print(f"\n⚠️  Found {total_found} results, but {failed} failed to extract content", file=sys.stderr)
+        print(f"    Successfully extracted: {successful}", file=sys.stderr)
+    
+    # Display errors if present
+    errors = result.get('errors', [])
+    if errors and len(errors) <= 3:  # Only show first few errors
+        print("\nExtraction errors:", file=sys.stderr)
+        for error in errors[:3]:
+            print(f"  • {error.get('url', 'Unknown URL')}: {error.get('error', 'Unknown error')}", file=sys.stderr)
+
+
 def legacy_json_mode(json_input: str) -> None:
     """Handle legacy JSON input mode with error handling."""
     try:
@@ -293,6 +332,10 @@ def _cli_main():
             
             result = tool.process_request(params)
             
+            # Display feedback for search results
+            if params.get("mode") == "search":
+                _display_search_feedback(result, params['query'])
+            
             # Format and output result
             formatted = format_output(result, args.compact)
             write_output(formatted, args.output)
@@ -315,14 +358,6 @@ def _cli_main():
         logger.exception("Unexpected error in main")
         print(f"❌ Unexpected error: {e}", file=sys.stderr)
         sys.exit(1)
-
-
-if __name__ == "__main__":
-    _cli_main()
-
-
-if __name__ == "__main__":
-    _cli_main()
 
 
 if __name__ == "__main__":
